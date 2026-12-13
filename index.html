@@ -50,6 +50,8 @@ textarea{padding:10px 12px;width:100%;resize:vertical}
 .sws button{width:40px;height:40px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1px var(--line)}
 .sws button.on{box-shadow:0 0 0 3px var(--ink)}
 .sws input{width:52px;height:44px;padding:2px;border-radius:12px}
+.rgbb{flex:none;white-space:nowrap}
+input[type=range]{accent-color:var(--blue)}
 .band{background:var(--blue);color:var(--on);padding:calc(env(safe-area-inset-top) + 18px) 0 22px}
 .bg{display:grid;gap:18px}
 @media(min-width:900px){.bg{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:end}}
@@ -797,11 +799,11 @@ function renderSet(){
   $('#subList').innerHTML=S.subjects.length?S.subjects.map(s=>`<div class="srow" data-id="${esc(s.id)}"><button class="sw" data-a="col" style="background:${esc(s.color)}" aria-label="색 바꾸기"></button><input value="${esc(s.name)}" data-a="name" aria-label="과목 이름"><button class="del" data-a="del" aria-label="과목 삭제">✕</button></div>`).join(''):'<p class="mute">과목이 없어요.</p>';
   $('#goal').value=S.goal;
   const th=S.theme||THEMES[0];
-  $('#sws').innerHTML=THEMES.map(c=>`<button data-th="${c}" class="${c===th?'on':''}" style="background:${c}" aria-label="테마 색 ${c}"></button>`).join('')+`<input type="color" id="thPick" value="${esc(/^#[0-9a-f]{6}$/i.test(th)?th:'#2f4bff')}" aria-label="원하는 색 직접 고르기"><span class="mute">← 직접 고르기</span>`;
-  const row=(id,list,key,label)=>{const v=S[key]||list[0];$('#'+id).innerHTML=list.map(c=>`<button data-k="${key}" data-c="${c}" class="${c===v?'on':''}" style="background:${c}" aria-label="${label} ${c}"></button>`).join('')+`<input type="color" data-k="${key}" value="${esc(hexOk(v)?v:list[0])}" aria-label="${label} 직접 고르기"><span class="mute">← 직접 고르기</span>`};
+  $('#sws').innerHTML=THEMES.map(c=>`<button data-th="${c}" class="${c===th?'on':''}" style="background:${c}" aria-label="테마 색 ${c}"></button>`).join('')+`<button class="btn sm rgbb" data-rgb="theme" data-l="테마 색">RGB로 고르기</button>`;
+  const row=(id,list,key,label)=>{const v=S[key]||list[0];$('#'+id).innerHTML=list.map(c=>`<button data-k="${key}" data-c="${c}" class="${c===v?'on':''}" style="background:${c}" aria-label="${label} ${c}"></button>`).join('')+`<button class="btn sm rgbb" data-rgb="${key}" data-l="${label}">RGB로 고르기</button>`};
   row('cards',CARDS,'card','칸 색');row('tabsw',TABC,'tab','아래 메뉴 색');
   const bg=S.bg||BGS[0];
-  $('#bgs').innerHTML=BGS.map(c=>`<button data-bg="${c}" class="${c===bg?'on':''}" style="background:${c}" aria-label="배경 색 ${c}"></button>`).join('')+`<input type="color" id="bgPick" value="${esc(/^#[0-9a-f]{6}$/i.test(bg)?bg:'#f3f4fa')}" aria-label="배경 색 직접 고르기"><span class="mute">← 직접 고르기</span>`;
+  $('#bgs').innerHTML=BGS.map(c=>`<button data-bg="${c}" class="${c===bg?'on':''}" style="background:${c}" aria-label="배경 색 ${c}"></button>`).join('')+`<button class="btn sm rgbb" data-rgb="bg" data-l="배경 색">RGB로 고르기</button>`;
   $('#ddList').innerHTML=S.ddays.length?S.ddays.slice().sort((a,b)=>a.date<b.date?-1:1).map(x=>`<div class="srow" data-id="${esc(x.id)}"><span style="flex:1"><b>${esc(x.name)}</b> <span class="mute">${esc(x.date)}</span></span><button class="del" data-a="del" aria-label="D-day 삭제">✕</button></div>`).join(''):'<p class="mute" style="margin:0">시험이나 목표 날짜를 추가하면 오늘 화면에 D-day가 떠요.</p>';
 }
 $('#subList').onclick=e=>{
@@ -812,15 +814,24 @@ $('#subList').onclick=e=>{
 $('#subList').onchange=e=>{const i=e.target;if(i.dataset.a!=='name')return;const s=S.subjects.find(x=>x.id===i.closest('.srow').dataset.id);const v=i.value.trim();if(s&&v){s.name=v;saveS()}};
 $('#subF').onsubmit=e=>{e.preventDefault();const v=$('#subN').value.trim();if(!v)return;S.subjects.push({id:uid(),name:v,color:COLORS[S.subjects.length%COLORS.length]});saveS();$('#subN').value='';$('#subN').blur();renderSet()};
 for(const [id,list] of [['cards',CARDS],['tabsw',TABC]]){const el=$('#'+id);
-  el.onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;S[b.dataset.k]=b.dataset.c===list[0]?null:b.dataset.c;saveS();applyLook();renderSet()};
-  el.addEventListener('input',e=>{if(e.target.type==='color'){S[e.target.dataset.k]=e.target.value;applyLook()}});
-  el.addEventListener('change',e=>{if(e.target.type==='color'){S[e.target.dataset.k]=e.target.value;saveS();applyLook();e.target.blur();renderSet()}});}
+  el.onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;S[b.dataset.k]=b.dataset.c===list[0]?null:b.dataset.c;saveS();applyLook();renderSet()};}
+function rgbModal(key,label){
+  const def={theme:THEMES[0],bg:BGS[0],card:CARDS[0],tab:TABC[0]}[key],old=S[key]??null;
+  let c=[1,3,5].map(i=>parseInt((hexOk(old)?old:def).slice(i,i+2),16));
+  const hx=()=>'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
+  modal(`<h2>${esc(label)} · RGB로 고르기</h2><div id="rgbPrev" style="height:64px;border-radius:16px;border:1px solid var(--line)"></div>
+  ${['R 빨강','G 초록','B 파랑'].map((n,i)=>`<label style="flex-direction:row;align-items:center;gap:10px;color:var(--ink)"><span style="width:52px">${n}</span><input type="range" min="0" max="255" data-ch="${i}" style="flex:1;min-height:0;padding:0;border:0" aria-label="${n}"><input type="number" min="0" max="255" data-cn="${i}" inputmode="numeric" style="width:76px" aria-label="${n} 숫자"></label>`).join('')}
+  <label>색상 코드 (HEX)<input id="hexIn" maxlength="7" placeholder="#2f4bff" autocomplete="off" autocapitalize="off"></label>
+  <div class="act"><button class="btn" data-m="no">취소</button><button class="btn p" data-m="ok">적용</button></div>`,a=>{if(a==='ok'){S[key]=hx();saveS()}else S[key]=old;applyLook();renderSet()});
+  const sync=skip=>{for(const e of document.querySelectorAll('#mbox [data-ch],#mbox [data-cn]'))if(e!==skip)e.value=c[e.dataset.ch??e.dataset.cn];if(skip!==$('#hexIn'))$('#hexIn').value=hx();$('#rgbPrev').style.background=hx();S[key]=hx();applyLook()};
+  $('#mbox').oninput=e=>{const t=e.target;
+    if(t.id==='hexIn'){const v=t.value.trim().replace(/^#?/,'#');if(hexOk(v)){c=[1,3,5].map(i=>parseInt(v.slice(i,i+2),16));sync(t)}return}
+    const i=t.dataset.ch??t.dataset.cn;if(i==null)return;c[+i]=Math.max(0,Math.min(255,parseInt(t.value)||0));sync(t)};
+  sync(null);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rgb]');if(b)rgbModal(b.dataset.rgb,b.dataset.l)});
 $('#bgs').onclick=e=>{const b=e.target.closest('[data-bg]');if(!b)return;S.bg=b.dataset.bg===BGS[0]?null:b.dataset.bg;saveS();applyLook();renderSet()};
-$('#bgs').addEventListener('input',e=>{if(e.target.id==='bgPick'){S.bg=e.target.value;applyLook()}});
-$('#bgs').addEventListener('change',e=>{if(e.target.id==='bgPick'){S.bg=e.target.value;saveS();applyLook();e.target.blur();renderSet()}});
 $('#sws').onclick=e=>{const b=e.target.closest('[data-th]');if(!b)return;S.theme=b.dataset.th;saveS();applyLook();renderSet()};
-$('#sws').addEventListener('input',e=>{if(e.target.id==='thPick'){S.theme=e.target.value;applyLook()}});
-$('#sws').addEventListener('change',e=>{if(e.target.id==='thPick'){S.theme=e.target.value;saveS();applyLook();e.target.blur();renderSet()}});
 document.addEventListener('click',async e=>{
   const p=e.target.closest('[data-pic]'),d=e.target.closest('[data-picdel]');
   if(p){const v=await pickImage(p.dataset.pic==='bg'?1400:1800,.72);if(v){setImg(p.dataset.pic,v);toast('배경 사진을 바꿨어요')}}
@@ -836,8 +847,10 @@ $('#bLoad').onclick=()=>{let j;try{j=JSON.parse($('#bTxt').value)}catch(e){toast
   modal(`<h2>백업으로 복원할까요?</h2><p class="mute" style="margin:0">지금 기록이 백업 내용으로 바뀌어요.</p><div class="act"><button class="btn" data-m="no">취소</button><button class="btn p" data-m="ok">복원</button></div>`,a=>{if(a!=='ok')return;S=fixS(j.S);saveS();for(const k in j.days||{})setDay(k,j.days[k]);for(const n in j.img||{})setImg(n,j.img[n]);$('#bBox').hidden=true;toast('복원했어요');render()})};
 
 /* shared ui */
-function modal(html,cb){$('#mbox').innerHTML=html;$('#modal').hidden=false;$('#mbox').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;if(cb(b.dataset.m)!==false)$('#modal').hidden=true}}
-$('#modal').onclick=e=>{if(e.target.id==='modal')$('#modal').hidden=true};
+let mcb=null;
+function modal(html,cb){mcb=cb;$('#mbox').oninput=null;$('#mbox').innerHTML=html;$('#modal').hidden=false;$('#mbox').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;if(cb(b.dataset.m)!==false){$('#modal').hidden=true;mcb=null}}}
+const closeModal=()=>{if($('#modal').hidden)return;$('#modal').hidden=true;const c=mcb;mcb=null;c&&c('no')};
+$('#modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
 let tt;function toast(msg,undo){$('#toastT').textContent=msg;$('#toast').hidden=false;$('#toastU').hidden=!undo;$('#toastU').onclick=()=>{undo&&undo();$('#toast').hidden=true};clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,undo?6000:2600)}
 function show(v){view=v;for(const s of['today','plan','stats','set'])$('#v-'+s).hidden=s!==v;for(const b of $('#tabs').children)b.classList.toggle('on',b.dataset.v===v);if(v==='stats')statAnchor=cur;if(v==='plan')pm=cur.slice(0,7);scrollTo(0,0);render()}
 $('#tabs').onclick=e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)};
@@ -845,7 +858,7 @@ function render(){if(drag){needR=true;return}if(view==='today')renderToday();els
 document.addEventListener('contextmenu',e=>{if(e.target.closest('.blk,.chip2'))e.preventDefault()});
 addEventListener('resize',()=>{if(calcRH()!==RH)render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();if(S.running)lockScreen()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#modal').hidden=true;if(focusOn)$('#fClose').click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();if(focusOn)$('#fClose').click()}});
 applyLook();render();setInterval(tick,1000);
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
