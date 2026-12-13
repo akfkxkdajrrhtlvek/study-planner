@@ -371,7 +371,9 @@ const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=k=>{const[a,b,c]=String(k).split('-').map(Number);return new Date(a,b-1,c||1)};
 const addD=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return key(d)};
-const today=()=>key(new Date());
+const DAYSTART=240;                          /* 하루는 새벽 4시에 바뀜 */
+const dayKey=ms=>key(new Date(ms-DAYSTART*6e4));
+const today=()=>dayKey(Date.now());
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const WD='일월화수목금토';
@@ -513,9 +515,11 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-login]'))login(
 $('#logoutB').onclick=()=>auth&&auth.signOut();
 
 /* study-time helpers */
-const bounds=k=>[parse(k).getTime(),parse(addD(k,1)).getTime()];
+const bounds=k=>[parse(k).getTime()+DAYSTART*6e4,parse(addD(k,1)).getTime()+DAYSTART*6e4];
+/* 이날(04:00~다음날 04:00)에 걸친 기록: 예전처럼 달력 날짜로 저장된 것도 함께 찾음 */
+function sessList(k){const[a,b]=bounds(k),L=[];for(const sk of[addD(k,-1),k,addD(k,1)])for(const x of day(sk).sess)if(x.e>a&&x.s<b)L.push({...x,src:sk});return L}
 function sessOf(k){
-  const[a,b]=bounds(k);const L=day(k).sess.slice();const r=S.running;
+  const[a,b]=bounds(k);const L=sessList(k).map(x=>({sid:x.sid,s:Math.max(x.s,a),e:Math.min(x.e,b)}));const r=S.running;
   if(r){const s=Math.max(r.start,a),e=Math.min(Date.now(),b);if(e>s)L.push({sid:r.sid,s,e,run:1})}
   return L;
 }
@@ -535,7 +539,7 @@ function lenOpts(v){let h='';for(let m=30;m<=360;m+=30)h+=`<option value="${m}"$
 function startRun(sid){S.running={sid,start:Date.now()};saveS();lockScreen()}
 function stopRun(){
   const r=S.running;if(!r)return;S.running=null;const now=Date.now();let s=r.start;
-  if(now-s>=30e3){while(s<now){const k=key(new Date(s));const e=Math.min(now,bounds(k)[1]);const d=clone(day(k));d.sess.push({id:uid(),sid:r.sid,s,e});setDay(k,d);s=e}}
+  if(now-s>=30e3){while(s<now){const k=dayKey(s);const e=Math.min(now,bounds(k)[1]);const d=clone(day(k));d.sess.push({id:uid(),sid:r.sid,s,e});setDay(k,d);s=e}}
   saveS();
 }
 function toggleRun(){
@@ -614,8 +618,8 @@ function renderTT(box){
   const td=today(),nd=new Date(),nowM=nd.getHours()*60+nd.getMinutes()+(nd.getHours()<4?1440:0),isMiss=b=>!b.done&&!b.moved&&b.st!=null&&(k<td||(k===td&&b.st+b.len<=nowM));
   const tray=T.filter(t=>t.st==null&&!t.done&&!t.moved);
   const M=k===td?missed():[];
-  const base=bounds(k)[0];
-  const rec=[...sessOf(k),...sessOf(addD(k,1))].map(x=>({sid:x.sid,a:Math.max(START,(x.s-base)/6e4),b:Math.min(END,(x.e-base)/6e4)})).filter(x=>x.b-x.a>=3);
+  const base=parse(k).getTime();
+  const rec=sessOf(k).map(x=>({sid:x.sid,a:Math.max(START,(x.s-base)/6e4),b:Math.min(END,(x.e-base)/6e4)})).filter(x=>x.b-x.a>=3);
   let g='';for(let i=0;i<(END-START)/30;i++){const m=START+i*30;g+=`<div class="row${m%60?' hf':' h'}" style="top:${i*RH}px">${m%60?'':`<span>${pad(Math.floor(m/60)%24)}</span>`}</div>`}
   for(const r of rec)g+=`<i class="rec" style="top:${topOf(r.a)}px;height:${Math.max(3,(r.b-r.a)/30*RH)}px;background:${esc(sub(r.sid).color)}"></i>`;
   for(const b of layout(T.filter(t=>t.st!=null))){const s=sub(b.sid);g+=`<div class="blk${b.done?' done':''}${isMiss(b)?' miss':''}" data-id="${esc(b.id)}" style="--c:${esc(s.color)};top:${topOf(b.st)+1}px;height:${b.len/30*RH-2}px;left:calc(44px + (100% - 78px) * ${b.lane} / ${b.n});width:calc((100% - 78px) / ${b.n} - 4px)"><b>${esc(b.t)}</b><span class="tm">${rng(b.st,b.len)}</span><div class="rz" aria-label="길이 조절"></div></div>`}
@@ -693,8 +697,8 @@ function renderToday(){
   $('#week').innerHTML=[...Array(7)].map((_,i)=>{const k=addD(mon,i),dd=parse(k),r=Math.min(1,dur(sessOf(k))/(S.goal*3600||1));return `<button class="wd${k===cur?' on':''}${k===t?' td':''}" data-k="${k}"><small>${WD[dd.getDay()]}</small><b>${dd.getDate()}</b><i><u style="width:${r*100}%"></u></i></button>`}).join('');
   fillSel($('#tSub'),S.running?.sid);fillSel($('#mSub'));
   $('#subs').innerHTML=subRows(sessOf(cur));
-  const SS=day(cur).sess.slice().sort((x,y)=>x.s-y.s);
-  $('#sess').innerHTML=SS.length?SS.map(x=>{const s=sub(x.sid);return `<li><i class="dot" style="background:${esc(s.color)}"></i><span>${hm(x.s)}–${hm(x.e)} ${esc(s.name)} · ${fmtH((x.e-x.s)/1000)}</span><button class="x" data-id="${esc(x.id)}" aria-label="기록 삭제">✕</button></li>`}).join(''):'<li class="mute">이날 기록이 없어요.</li>';
+  const SS=sessList(cur).sort((x,y)=>x.s-y.s);
+  $('#sess').innerHTML=SS.length?SS.map(x=>{const s=sub(x.sid);return `<li><i class="dot" style="background:${esc(s.color)}"></i><span>${hm(x.s)}–${hm(x.e)} ${esc(s.name)} · ${fmtH((x.e-x.s)/1000)}</span><button class="x" data-id="${esc(x.id)}" data-src="${x.src}" aria-label="기록 삭제">✕</button></li>`}).join(''):'<li class="mute">이날 기록이 없어요.</li>';
   $('#memoLine').textContent=day(cur).memo?'오늘의 메모: '+day(cur).memo:'';
   needPics(cur);$('#memoPics').innerHTML=picsHTML(IMG['m-'+cur]);
   renderTT($('#ttToday'));
@@ -709,8 +713,8 @@ $('#tSub').onchange=()=>{const v=$('#tSub').value;if(S.running&&v&&S.running.sid
 $('#fzBtn').onclick=()=>{focusOn=true;$('#focus').hidden=false;lockScreen();try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}tick()};
 $('#fClose').onclick=()=>{focusOn=false;$('#focus').hidden=true;try{document.fullscreenElement&&document.exitFullscreen().catch(()=>{})}catch(e){}};
 function addTask(k,t,sid,len){if(!t)return false;const d=clone(day(k));d.tasks.push({id:uid(),t,sid,done:false,st:null,len:len||60});setDay(k,d);return true}
-$('#sess').onclick=e=>{const b=e.target.closest('.x');if(!b)return;const k=cur,before=clone(day(k)),d=clone(day(k));d.sess=d.sess.filter(x=>x.id!==b.dataset.id);setDay(k,d);toast('기록을 지웠어요',()=>{setDay(k,before);render()});render()};
-$('#mAdd').onclick=()=>{const a=$('#mS').value,b=$('#mE').value,sid=$('#mSub').value;if(!a||!b||!sid){toast('과목과 시작·종료 시간을 넣어 주세요');return}const base=bounds(cur)[0],tm=v=>{const[h,m]=v.split(':').map(Number);return base+(h*60+m)*6e4};const s=tm(a),e=tm(b);if(e<=s){toast('종료 시간이 시작보다 늦어야 해요');return}const d=clone(day(cur));d.sess.push({id:uid(),sid,s,e});setDay(cur,d);$('#mS').value=$('#mE').value='';toast('기록을 추가했어요');render()};
+$('#sess').onclick=e=>{const b=e.target.closest('.x');if(!b)return;const k=b.dataset.src||cur,before=clone(day(k)),d=clone(day(k));d.sess=d.sess.filter(x=>x.id!==b.dataset.id);setDay(k,d);toast('기록을 지웠어요',()=>{setDay(k,before);render()});render()};
+$('#mAdd').onclick=()=>{const a=$('#mS').value,b=$('#mE').value,sid=$('#mSub').value;if(!a||!b||!sid){toast('과목과 시작·종료 시간을 넣어 주세요');return}const base=parse(cur).getTime(),tm=v=>{const[h,m]=v.split(':').map(Number);return base+(h*60+m+(h*60+m<DAYSTART?1440:0))*6e4};const s=tm(a),e=tm(b);if(e<=s){toast('종료 시간이 시작보다 늦어야 해요');return}const d=clone(day(cur));d.sess.push({id:uid(),sid,s,e});setDay(cur,d);$('#mS').value=$('#mE').value='';toast('기록을 추가했어요');render()};
 $('#endBtn').onclick=()=>{
   if(S.running&&cur===today())stopRun();
   const k=cur,T=day(k).tasks.filter(t=>!t.moved),dn=T.filter(t=>t.done).length,left=T.length-dn,p=parse(k);
