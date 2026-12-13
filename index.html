@@ -109,7 +109,7 @@ input[type=range]{accent-color:var(--blue)}
 .ck::before{content:"";width:24px;height:24px;border-radius:50%;border:2px solid var(--line);box-sizing:border-box}
 .done .ck::before{background:var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/16px no-repeat;border-color:var(--blue)}
 .tx{flex:1;cursor:pointer;overflow-wrap:anywhere;padding:4px 0}
-.tx small{display:block;font-size:13px;color:var(--c);font-family:sans-serif}
+.tx small{display:block;font-size:13px;color:var(--c);font-family:inherit}
 .done .tx span{text-decoration:line-through;color:var(--mute)}
 .when{font-size:13px;color:var(--mute);flex:none;text-align:right}
 .when.on{color:var(--blue)}
@@ -122,7 +122,7 @@ input[type=range]{accent-color:var(--blue)}
 .sl .dot{width:10px;height:10px;border-radius:50%;flex:none}
 .sl .x{margin-left:auto;width:36px;height:36px;color:var(--mute);font-size:18px}
 .lnk{display:flex;align-items:center;min-height:44px;color:var(--blue);font-size:16px;padding:0;margin-top:6px}
-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--blue);font-family:sans-serif}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--blue);font-family:inherit}
 .ma{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ma input{width:118px}
 /* timetable */
 .tray{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;align-items:center;padding:8px;border:2px dashed var(--line);border-radius:16px;margin-bottom:10px}
@@ -139,7 +139,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .row.late{background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .row{position:absolute;left:0;right:0;height:var(--rh);border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .row.h{border-top:1px solid var(--line)}
-.row span{position:absolute;left:4px;top:0;line-height:1;font-size:12px;color:var(--mute);font-family:sans-serif}
+.row span{position:absolute;left:4px;top:0;line-height:1;font-size:12px;color:var(--mute);font-family:inherit}
 .row.hf{border-top-style:dashed}
 .now{position:absolute;left:20px;right:0;border-top:2px solid var(--red);z-index:3;pointer-events:none}
 .now::before{content:"";position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--red)}
@@ -191,14 +191,14 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .nav2{display:flex;align-items:center;gap:6px}
 .nav2 button{width:44px;height:44px;border-radius:14px;background:var(--soft);font-size:22px}
 .seg{display:inline-flex;background:var(--soft);border-radius:16px;padding:4px}
-.seg button{min-height:40px;padding:0 18px;border-radius:12px;font-family:sans-serif;font-size:16px;color:var(--mute)}
+.seg button{min-height:40px;padding:0 18px;border-radius:12px;font-family:inherit;font-size:16px;color:var(--mute)}
 .seg button.on{background:var(--blue);color:var(--on)}
 .mg{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .mg li{display:flex;align-items:center;gap:2px;background:var(--soft);border-radius:14px;padding-right:4px}
 .mg li .ck{width:40px;height:40px}.mg li.done span{text-decoration:line-through;color:var(--mute)}
 .mg .x{width:32px;height:32px;color:var(--mute)}
 .mcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.mcal>span{font-size:13px;color:var(--mute);text-align:center;font-family:sans-serif}
+.mcal>span{font-size:13px;color:var(--mute);text-align:center;font-family:inherit}
 .mcal>span:nth-child(6){color:#3a7bff}.mcal>span:nth-child(7){color:var(--red)}
 .ce{min-height:64px;border-radius:14px;background:var(--soft);padding:4px;display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:2px;border:2px solid transparent}
 .ce>b{font-size:14px;line-height:1.1;padding-left:2px}
@@ -258,7 +258,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .bt{flex:1;width:100%;max-width:56px;position:relative;background:var(--soft);border-radius:14px;display:flex;align-items:flex-end;overflow:hidden}
 .bt i{display:block;width:100%;background:var(--blue);border-radius:14px 14px 0 0}
 .bt::after{content:"";position:absolute;left:0;right:0;bottom:var(--g);border-top:2px dashed var(--red)}
-.bc small{font-size:13px}.bc.td small{color:var(--blue);font-family:sans-serif}
+.bc small{font-size:13px}.bc.td small{color:var(--blue);font-family:inherit}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .cal span{font-size:12px;color:var(--mute);text-align:center}
 .cal button{aspect-ratio:1;border-radius:12px;font-size:13px;background:var(--soft);display:grid;place-items:center;max-height:64px}
@@ -353,10 +353,10 @@ ol.how{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--mute)}
 .mbox .cb{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:16px}
 .mbox .cb input{width:22px;height:22px;min-height:0}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));z-index:25;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;display:flex;gap:10px;align-items:center;font-size:14px;max-width:calc(100% - 32px)}
-#toast button{color:var(--hi);min-height:36px;padding:0 8px;font-family:sans-serif}
+#toast button{color:var(--hi);min-height:36px;padding:0 8px;font-family:inherit}
 #focus{position:fixed;inset:0;z-index:28;background:var(--blue);color:var(--on);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
 #focus .big{font-size:clamp(80px,22vw,220px)}
-#fSub{font-size:clamp(22px,4vw,34px);font-family:sans-serif}
+#fSub{font-size:clamp(22px,4vw,34px);font-family:inherit}
 </style>
 <nav class="tabs" id="tabs">
   <button data-v="today" class="on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg>오늘</button>
