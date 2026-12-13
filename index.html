@@ -176,7 +176,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 </section>
 
 <style>
-.ph{padding-top:calc(env(safe-area-inset-top) + 20px);padding-bottom:6px}
+.ph{color:var(--onbg,var(--ink));padding-top:calc(env(safe-area-inset-top) + 20px);padding-bottom:6px}
 .ph h1{font-size:clamp(32px,7vw,44px);margin:0;line-height:1.05}
 .nav2{display:flex;align-items:center;gap:6px}
 .nav2 button{width:44px;height:44px;border-radius:14px;background:var(--soft);font-size:22px}
@@ -291,6 +291,8 @@ ol.how{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--mute)}
     <div class="card"><div class="hd"><h2>꾸미기</h2></div>
       <p class="mute" style="margin:0 0 6px">테마 색</p>
       <div class="sws" id="sws"></div>
+      <p class="mute" style="margin:14px 0 6px">배경 색</p>
+      <div class="sws" id="bgs"></div>
       <p class="mute" style="margin:14px 0 6px">위쪽 배경 사진</p>
       <div class="add"><button class="btn sm p" data-pic="bg">사진 고르기</button><button class="btn sm" data-picdel="bg">지우기</button></div>
       <p class="mute" style="margin:14px 0 6px">집중 모드 배경 사진</p>
@@ -410,11 +412,14 @@ function pickImage(max,q){return new Promise(res=>{
     im.onerror=()=>{URL.revokeObjectURL(url);toast('사진을 열 수 없어요');res(null)};im.src=url};
   inp.click();
 })}
+const BGS=['#f3f4fa','#ffffff','#fff4ec','#fff9dc','#ecf9f0','#eaf4ff','#f3edff','#fdecf3','#23263a'];
 const THEMES=['#2f4bff','#7b5cff','#ff5fa8','#ff6b57','#ff9f2e','#22b07d','#1fa5c9','#3d4560'];
 function lum(hex){const n=parseInt(hex.slice(1),16),c=[n>>16,n>>8&255,n&255].map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
 function applyLook(){
   const r=document.documentElement.style,t=/^#[0-9a-f]{6}$/i.test(S.theme||'')?S.theme:null;
   if(t){r.setProperty('--blue',t);r.setProperty('--on',lum(t)>.45?'#161a2c':'#fff')}else{r.removeProperty('--blue');r.removeProperty('--on')}
+  const bg=/^#[0-9a-f]{6}$/i.test(S.bg||'')?S.bg:null;
+  if(bg){r.setProperty('--bg',bg);r.setProperty('--onbg',lum(bg)<.3?'#fff':'#161a2c')}else{r.removeProperty('--bg');r.removeProperty('--onbg')}
   document.querySelector('meta[name=theme-color]').content=t||'#2f4bff';
   const b=$('#band'),f=$('#focus');
   b.classList.toggle('ph',!!IMG.bg);if(IMG.bg)b.style.setProperty('--bgimg',`url("${IMG.bg}")`);
@@ -778,6 +783,8 @@ function renderSet(){
   $('#goal').value=S.goal;
   const th=S.theme||THEMES[0];
   $('#sws').innerHTML=THEMES.map(c=>`<button data-th="${c}" class="${c===th?'on':''}" style="background:${c}" aria-label="테마 색 ${c}"></button>`).join('')+`<input type="color" id="thPick" value="${esc(/^#[0-9a-f]{6}$/i.test(th)?th:'#2f4bff')}" aria-label="원하는 색 직접 고르기"><span class="mute">← 직접 고르기</span>`;
+  const bg=S.bg||BGS[0];
+  $('#bgs').innerHTML=BGS.map(c=>`<button data-bg="${c}" class="${c===bg?'on':''}" style="background:${c}" aria-label="배경 색 ${c}"></button>`).join('')+`<input type="color" id="bgPick" value="${esc(/^#[0-9a-f]{6}$/i.test(bg)?bg:'#f3f4fa')}" aria-label="배경 색 직접 고르기"><span class="mute">← 직접 고르기</span>`;
   $('#ddList').innerHTML=S.ddays.length?S.ddays.slice().sort((a,b)=>a.date<b.date?-1:1).map(x=>`<div class="srow" data-id="${esc(x.id)}"><span style="flex:1"><b>${esc(x.name)}</b> <span class="mute">${esc(x.date)}</span></span><button class="del" data-a="del" aria-label="D-day 삭제">✕</button></div>`).join(''):'<p class="mute" style="margin:0">시험이나 목표 날짜를 추가하면 오늘 화면에 D-day가 떠요.</p>';
 }
 $('#subList').onclick=e=>{
@@ -787,6 +794,9 @@ $('#subList').onclick=e=>{
 };
 $('#subList').onchange=e=>{const i=e.target;if(i.dataset.a!=='name')return;const s=S.subjects.find(x=>x.id===i.closest('.srow').dataset.id);const v=i.value.trim();if(s&&v){s.name=v;saveS()}};
 $('#subF').onsubmit=e=>{e.preventDefault();const v=$('#subN').value.trim();if(!v)return;S.subjects.push({id:uid(),name:v,color:COLORS[S.subjects.length%COLORS.length]});saveS();$('#subN').value='';$('#subN').blur();renderSet()};
+$('#bgs').onclick=e=>{const b=e.target.closest('[data-bg]');if(!b)return;S.bg=b.dataset.bg===BGS[0]?null:b.dataset.bg;saveS();applyLook();renderSet()};
+$('#bgs').addEventListener('input',e=>{if(e.target.id==='bgPick'){S.bg=e.target.value;applyLook()}});
+$('#bgs').addEventListener('change',e=>{if(e.target.id==='bgPick'){S.bg=e.target.value;saveS();applyLook();e.target.blur();renderSet()}});
 $('#sws').onclick=e=>{const b=e.target.closest('[data-th]');if(!b)return;S.theme=b.dataset.th;saveS();applyLook();renderSet()};
 $('#sws').addEventListener('input',e=>{if(e.target.id==='thPick'){S.theme=e.target.value;applyLook()}});
 $('#sws').addEventListener('change',e=>{if(e.target.id==='thPick'){S.theme=e.target.value;saveS();applyLook();e.target.blur();renderSet()}});
