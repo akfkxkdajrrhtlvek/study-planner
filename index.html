@@ -94,7 +94,7 @@ input[type=range]{accent-color:var(--blue)}
     <div class="num big" id="total">0:00:00</div>
     <div class="gl"><span id="goalTxt">목표</span><span id="dayLbl">이날 공부 시간</span></div>
     <div class="prog"><i id="goalBar"></i></div>
-    <div class="tc"><select id="tSub" aria-label="공부할 과목"></select><button class="go" id="tBtn">시작</button><button class="fz" id="endBtn" style="width:auto;padding:0 14px;font-size:16px">공부 끝</button><button class="fz" id="fzBtn" aria-label="집중 모드"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+    <div class="tc"><select id="tSub" aria-label="공부할 과목"></select><button class="go" id="tBtn">시작</button><button class="fz" id="fzBtn" aria-label="집중 모드"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
     <div id="tNow"></div>
     <div id="memoLine" style="font-size:14px;margin-top:6px;opacity:.95;overflow-wrap:anywhere"></div>
     <div class="thumbs" id="memoPics"></div>
@@ -121,6 +121,7 @@ input[type=range]{accent-color:var(--blue)}
 .sl li{display:flex;align-items:center;gap:8px;font-size:14px;padding:2px 0}
 .sl .dot{width:10px;height:10px;border-radius:50%;flex:none}
 .sl .x{margin-left:auto;width:36px;height:36px;color:var(--mute);font-size:18px}
+.lnk{display:flex;align-items:center;min-height:44px;color:var(--blue);font-size:16px;padding:0;margin-top:6px}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--blue);font-family:sans-serif}
 .ma{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ma input{width:118px}
 /* timetable */
@@ -174,6 +175,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
     <div class="card">
       <div class="hd"><h2>과목별 공부 시간</h2></div>
       <div id="subs"></div>
+      <button class="lnk" id="memoBtn">오늘의 메모 · 사진 남기기</button>
       <details><summary>공부 기록 보기 · 직접 추가</summary>
         <ul class="sl" id="sess"></ul>
         <div class="ma"><select id="mSub" aria-label="과목"></select><input type="time" id="mS" aria-label="시작"><span>~</span><input type="time" id="mE" aria-label="종료"><button class="btn sm p" id="mAdd">기록 추가</button></div>
@@ -735,17 +737,15 @@ $('#fClose').onclick=()=>{focusOn=false;$('#focus').hidden=true;try{document.ful
 function addTask(k,t,sid,len){if(!t)return false;const d=clone(day(k));d.tasks.push({id:uid(),t,sid,done:false,st:null,len:len||60});setDay(k,d);return true}
 $('#sess').onclick=e=>{const b=e.target.closest('.x');if(!b)return;const k=b.dataset.src||cur,before=clone(day(k)),d=clone(day(k));d.sess=d.sess.filter(x=>x.id!==b.dataset.id);setDay(k,d);toast('기록을 지웠어요',()=>{setDay(k,before);render()});render()};
 $('#mAdd').onclick=()=>{const a=$('#mS').value,b=$('#mE').value,sid=$('#mSub').value;if(!a||!b||!sid){toast('과목과 시작·종료 시간을 넣어 주세요');return}const base=parse(cur).getTime(),tm=v=>{const[h,m]=v.split(':').map(Number);return base+(h*60+m+(h*60+m<DAYSTART?1440:0))*6e4};const s=tm(a),e=tm(b);if(e<=s){toast('종료 시간이 시작보다 늦어야 해요');return}const d=clone(day(cur));d.sess.push({id:uid(),sid,s,e});setDay(cur,d);$('#mS').value=$('#mE').value='';toast('기록을 추가했어요');render()};
-$('#endBtn').onclick=()=>{
-  if(S.running&&cur===today())stopRun();
+$('#memoBtn').onclick=()=>{
   const k=cur,T=day(k).tasks.filter(t=>!t.moved),dn=T.filter(t=>t.done).length,left=T.length-dn,p=parse(k);
-  modal(`<h2>${p.getMonth()+1}월 ${p.getDate()}일 공부 끝!</h2>
+  modal(`<h2>${p.getMonth()+1}월 ${p.getDate()}일 메모</h2>
   <div class="figs" style="margin:0"><div><small>공부 시간</small><b>${fmtH(dur(sessOf(k)))}</b></div><div><small>완료한 계획</small><b>${dn} / ${T.length}</b></div></div>
-  ${left?`<p class="mute" style="margin:0">못 다 한 계획 ${left}개는 내일 시간표 위 ‘못 다 한 계획’ 칸에서 가져올 수 있어요.</p>`:''}
   <label>오늘의 메모<textarea id="eMemo" rows="4" placeholder="오늘 공부 한 줄 평, 잘한 점, 내일 할 것…"></textarea></label>
   <div><button class="btn sm" data-m="pic">＋ 사진 넣기 (최대 4장)</button><div class="thumbs" id="ePics"></div></div>
   <div class="act"><button class="btn" data-m="no">닫기</button><button class="btn p" data-m="ok">메모 저장</button></div>`,a=>{
     if(a==='pic'){if(pics.length>=4){toast('사진은 4장까지 넣을 수 있어요');return false}pickImage(1000,.6).then(v=>{if(v){pics.push(v);drawPics()}});return false}
-    if(a!=='ok')return;const d=clone(day(k));d.memo=$('#eMemo').value.trim();setDay(k,d);setImg('m-'+k,pics);toast('수고했어요! 메모를 저장했어요');render()});
+    if(a!=='ok')return;const d=clone(day(k));d.memo=$('#eMemo').value.trim();setDay(k,d);setImg('m-'+k,pics);toast('메모를 저장했어요');render()});
   const pics=(IMG['m-'+k]||[]).slice(),drawPics=()=>{$('#ePics').innerHTML=picsHTML(pics,true)};drawPics();
   $('#ePics').onclick=e=>{const r=e.target.closest('[data-rm]');if(r){e.stopPropagation();pics.splice(+r.dataset.rm,1);drawPics()}};
   $('#eMemo').value=day(k).memo||'';render();
