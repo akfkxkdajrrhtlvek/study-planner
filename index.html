@@ -312,6 +312,9 @@ ol.how{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--mute)}
     </div>
     <div class="card"><div class="hd"><h2>하루 목표</h2></div>
       <div class="srow"><input type="number" id="goal" min="0.5" max="20" step="0.5" inputmode="decimal" aria-label="하루 목표 시간" style="max-width:120px"><span>시간</span></div>
+      <h2 style="margin-top:14px">하루 시작 시간</h2>
+      <div class="srow"><select id="dsSel" aria-label="하루 시작 시간"></select></div>
+      <p class="mute" style="margin:4px 0 0">이 시각에 다음 날로 넘어가고, 타임테이블도 이 시각부터 24시간을 보여 줘요. 예: 4시로 하면 새벽 1시 공부도 전날로 기록돼요.</p>
     </div>
     <div class="card"><div class="hd"><h2>D-day</h2></div>
       <div id="ddList"></div>
@@ -377,7 +380,7 @@ const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=k=>{const[a,b,c]=String(k).split('-').map(Number);return new Date(a,b-1,c||1)};
 const addD=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return key(d)};
-const DAYSTART=240;                          /* 하루는 새벽 4시에 바뀜 */
+let DAYSTART=240;                            /* 하루가 바뀌는 시각(분). 설정에서 0~12시로 바꿀 수 있음 */
 const dayKey=ms=>key(new Date(ms-DAYSTART*6e4));
 const today=()=>dayKey(Date.now());
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -387,7 +390,9 @@ const COLORS=['#ff5d5d','#ff9f2e','#e6b800','#2fbf71','#1fb5c9','#2f4bff','#8a5c
 const fmt=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/3600)+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)};
 const fmtH=s=>{const m=Math.round(s/60);return m<60?m+'분':Math.floor(m/60)+'시간'+(m%60?' '+m%60+'분':'')};
 const hm=ms=>{const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())};
-const START=240,END=1680;let RH=30;            /* timetable: 하루 24시간(04:00 → 다음날 04:00), 30분 칸, 0~12시 / 12~24시 두 줄 */
+let START=240,END=1680,RH=30;                 /* timetable: 하루 시작부터 24시간, 30분 칸, 앞 12시간 / 뒤 12시간 두 줄 */
+function setDayStart(){const ds=Math.max(0,Math.min(12,Math.round(+(S.dayStart??4))||0));DAYSTART=ds*60;START=DAYSTART;END=START+1440}
+const nowMin=()=>{const n=new Date();let m=n.getHours()*60+n.getMinutes();if(m<DAYSTART)m+=1440;return m};
 const calcRH=()=>Math.max(18,Math.min(34,Math.floor((innerHeight-320)/24)));
 const mhm=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);
 const rng=(st,len)=>mhm(st)+'–'+mhm(st+len);
@@ -399,6 +404,7 @@ let cur=today(),view='today',plan='month',pm=today().slice(0,7),statAnchor=today
 
 const LK='studyplanner.v1';
 try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j){if(j.S)S=fixS(j.S);if(j.days)for(const k in j.days)days[k]=fixDay(j.days[k],k);hadLocal=true}}catch(e){}
+setDayStart();cur=today();pm=cur.slice(0,7);statAnchor=cur;
 function saveLocal(){try{localStorage.setItem(LK,JSON.stringify({S,days}))}catch(e){}}
 function fixS(o){o=clone(o||{});o.subjects=Array.isArray(o.subjects)?o.subjects:[];o.ddays=Array.isArray(o.ddays)?o.ddays:[];o.goal=+o.goal||6;o.running=o.running&&o.running.start?o.running:null;o.mg=o.mg&&typeof o.mg==='object'?o.mg:{};return o}
 function fixDay(v,k){v=clone(v||{});v.d=k;v.tasks=Array.isArray(v.tasks)?v.tasks:[];for(const t of v.tasks){t.len=+t.len||60;if(typeof t.st!=='number')t.st=null}v.sess=Array.isArray(v.sess)?v.sess:[];v.memo=v.memo||'';return v}
@@ -470,7 +476,7 @@ function startSync(){
   unsub.push(db.doc(P+'/settings').onSnapshot(sn=>{
     clearTimeout(t);setSync('ok');
     if(Q[P+'/settings']?.busy)return;
-    if(sn.exists){S=fixS(sn.data());saveLocal();applyLook();render()}
+    if(sn.exists){const ods=S.dayStart;S=fixS(sn.data());if(S.dayStart!==ods){setDayStart();cur=today()}saveLocal();applyLook();render()}
     else if(!sn.metadata?.fromCache&&f1&&hadLocal)put('settings',S);
     if(!sn.metadata?.fromCache)f1=false;
   },()=>setSync('err')));
@@ -571,7 +577,7 @@ function tick(){
 function listHTML(k,emptyMsg){
   const T=day(k).tasks;
   if(!T.length)return `<li class="empty">${emptyMsg||'아직 할 일이 없어요.'}</li>`;
-  const td=today(),nd=new Date(),nowM=nd.getHours()*60+nd.getMinutes()+(nd.getHours()<4?1440:0);
+  const td=today(),nowM=nowMin();
   return T.map(x=>{const s=sub(x.sid),ms=!x.done&&!x.moved&&(k<td||(k===td&&x.st!=null&&x.st+x.len<=nowM));return `<li class="${x.done?'done':''}${ms?' miss':''}${x.moved?' mv':''}" data-id="${esc(x.id)}"><button class="ck" data-a="ck" aria-label="완료 표시"></button><div class="tx" data-a="ed" style="--c:${esc(s.color)}"><small>${esc(s.name)}</small><span>${esc(x.t)}</span></div><span class="when${x.st!=null?' on':''}">${x.moved?'이월됨':(ms?'못 함 · ':'')+(x.st!=null?rng(x.st,x.len):lenTxt(x.len))}</span></li>`}).join('');
 }
 function bindList(el){el.addEventListener('click',e=>{
@@ -619,17 +625,17 @@ function layout(B){
   flush();return out;
 }
 /* 시간(분, 04:00=240 … 다음날 04:00=1680) → 두 줄 중 어느 줄의 몇 px */
-const colOf=m=>m>=720&&m<1440?1:0;
-const yOf=m=>(colOf(m)?m-720:m%1440)/30*RH;
-function segs(a,b){const out=[];for(const[lo,hi]of[[240,720],[720,1440],[1440,1680]]){const s=Math.max(a,lo),e=Math.min(b,hi);if(e>s)out.push({col:colOf(s),y:yOf(s),hgt:(e-s)/30*RH,s,e})}return out}
+const colOf=m=>m>=START+720?1:0;
+const yOf=m=>(m-START-colOf(m)*720)/30*RH;
+function segs(a,b){const out=[];for(const[lo,hi]of[[START,START+720],[START+720,END]]){const s=Math.max(a,lo),e=Math.min(b,hi);if(e>s)out.push({col:colOf(s),y:yOf(s),hgt:(e-s)/30*RH,s,e})}return out}
 function renderTT(box){
   if(!box)return;RH=calcRH();const k=cur,T=day(k).tasks;box.dataset.k=k;box.style.setProperty('--rh',RH+'px');box.classList.toggle('tiny',RH<22);
-  const td=today(),nd=new Date(),nowM=nd.getHours()*60+nd.getMinutes()+(nd.getHours()<4?1440:0),isMiss=b=>!b.done&&!b.moved&&b.st!=null&&(k<td||(k===td&&b.st+b.len<=nowM));
+  const td=today(),nowM=nowMin(),isMiss=b=>!b.done&&!b.moved&&b.st!=null&&(k<td||(k===td&&b.st+b.len<=nowM));
   const tray=T.filter(t=>t.st==null&&!t.done&&!t.moved);
   const M=k===td?missed():[];
   const base=parse(k).getTime();
   const G=['',''];
-  for(let c=0;c<2;c++)for(let i=0;i<24;i++){const hr=c*12+Math.floor(i/2),late=!c&&hr<4;G[c]+=`<div class="row${i%2?' hf':' h'}${late?' late':''}" style="top:${i*RH}px">${i%2?'':`<span>${hr}</span>`}</div>`}
+  for(let c=0;c<2;c++)for(let i=0;i<24;i++){const mm=START+c*720+i*30,hr=Math.floor(mm/60)%24,late=mm>=1440;G[c]+=`<div class="row${i%2?' hf':' h'}${late?' late':''}" style="top:${i*RH}px">${i%2?'':`<span>${hr}</span>`}</div>`}
   for(const x of sessOf(k)){const a=Math.max(START,(x.s-base)/6e4),b=Math.min(END,(x.e-base)/6e4);if(b-a<3)continue;for(const sg of segs(a,b))G[sg.col]+=`<i class="rec" style="top:${sg.y}px;height:${Math.max(3,sg.hgt)}px;background:${esc(sub(x.sid).color)}"></i>`}
   const pieces=[];for(const b of T.filter(t=>t.st!=null))for(const sg of segs(b.st,b.st+b.len))pieces.push({...b,sg,st:sg.s,len:sg.e-sg.s,first:sg.s===b.st,last:sg.e===b.st+b.len});
   for(const col of[0,1])for(const p of layout(pieces.filter(p=>p.sg.col===col))){const s=sub(p.sid),full=T.find(t=>t.id===p.id);
@@ -638,8 +644,8 @@ function renderTT(box){
   box.innerHTML=`<div class="tth"><h2>타임테이블</h2>${box.id==='ttPlan'?'<button class="btn sm p" data-a="addb">＋ 블록 추가하기</button>':`<span class="mute">계획 ${T.filter(t=>t.done&&!t.moved).length}/${T.filter(t=>!t.moved).length} 완료</span>`}</div>
   ${M.length?`<div class="mbx"><strong>못 다 한 계획 ${M.length}개</strong><button class="btn sm" data-a="bringall">모두 오늘로</button><div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px">${M.map(([dk,t])=>{const p=parse(dk);return `<span class="mchip" style="--c:${esc(sub(t.sid).color)}"><span>${esc(t.t)} <small>${p.getMonth()+1}/${p.getDate()}</small></span><button data-a="bring" data-k="${dk}" data-id="${esc(t.id)}">오늘로</button></span>`}).join('')}</div></div>`:''}
   ${!tray.length&&box.id!=='ttPlan'?'':`<div class="tray">${tray.length?tray.map(t=>{const s=sub(t.sid);return `<div class="chip2" data-id="${esc(t.id)}" style="--c:${esc(s.color)}"><b>${esc(s.name)}</b>${esc(t.t)} · ${lenTxt(t.len)}</div>`}).join(''):'<span class="mute">계획한 할 일이 여기 블록으로 생겨요. 끌어서 시간표에 놓으세요.</span>'}</div>`}
-  <div class="ttsc"><div class="tth2"><span>오전 0–12시</span><span>오후 12–24시</span></div><div class="ttcols">${G.map((x,c)=>`<div class="ttg" data-col="${c}" style="height:${24*RH}px">${x}</div>`).join('')}</div></div>
-  <div class="lg" style="margin-top:8px"><span><i style="background:var(--blue)"></i>블록: 계획</span><span><i style="background:#2fbf71;width:6px"></i>오른쪽 얇은 줄: 실제 공부 기록</span><span>0~4시(회색)는 밤 12시 지난 새벽</span><span>블록을 꾹 누르면 완료</span></div>`;
+  <div class="ttsc"><div class="tth2"><span>${hhLbl(START)} – ${hhLbl(START+720)}</span><span>${hhLbl(START+720)} – ${hhLbl(END)}</span></div><div class="ttcols">${G.map((x,c)=>`<div class="ttg" data-col="${c}" style="height:${24*RH}px">${x}</div>`).join('')}</div></div>
+  <div class="lg" style="margin-top:8px"><span><i style="background:var(--blue)"></i>블록: 계획</span><span><i style="background:#2fbf71;width:6px"></i>오른쪽 얇은 줄: 실제 공부 기록</span><span>회색 칸은 밤 12시 지난 새벽</span><span>블록을 꾹 누르면 완료</span></div>`;
 }
 /* empty slot tap → add block at that time; add button */
 document.addEventListener('click',e=>{
@@ -651,7 +657,8 @@ document.addEventListener('click',e=>{
 /* drag: tray chip → place; block → move; handle → resize */
 let justDragged=false,dragT=null;
 function slotAt(sc,p){const cols=[...sc.querySelectorAll('.ttg')];let best=cols[0],bd=1e9;for(const c of cols){const r=c.getBoundingClientRect(),dx=p.x<r.left?r.left-p.x:p.x>r.right?p.x-r.right:0;if(dx<bd){bd=dx;best=c}}
-  const r=best.getBoundingClientRect(),i=Math.max(0,Math.min(23,Math.floor((p.y-r.top)/RH))),m=(+best.dataset.col?720:0)+i*30;return m<240?m+1440:m}
+  const r=best.getBoundingClientRect(),i=Math.max(0,Math.min(23,Math.floor((p.y-r.top)/RH))),m=START+(+best.dataset.col?720:0)+i*30;return m}
+const hhLbl=m=>{const hr=Math.floor(m/60)%24;return (m>=1440&&hr<12?'새벽 ':hr<12?'오전 ':'오후 ')+(hr%12||12)+'시'}
 const inside=(el,p)=>{const r=el.getBoundingClientRect();return p.x>=r.left&&p.x<=r.right&&p.y>=r.top&&p.y<=r.bottom};
 document.addEventListener('pointerdown',e=>{
   if(e.button>0)return;const h=e.target.closest('.blk,.chip2');if(!h)return;const box=h.closest('.ttbox');if(!box)return;
@@ -814,7 +821,7 @@ $('#sNext').onclick=()=>{statAnchor=addD(statAnchor,7);renderStats()};
 function renderSet(){
   const ae=document.activeElement;if($('#v-set').contains(ae)&&ae.matches('input,textarea'))return;
   $('#subList').innerHTML=S.subjects.length?S.subjects.map(s=>`<div class="srow" data-id="${esc(s.id)}"><button class="sw" data-a="col" style="background:${esc(s.color)}" aria-label="색 바꾸기"></button><input value="${esc(s.name)}" data-a="name" aria-label="과목 이름"><button class="del" data-a="del" aria-label="과목 삭제">✕</button></div>`).join(''):'<p class="mute">과목이 없어요.</p>';
-  $('#goal').value=S.goal;
+  $('#goal').value=S.goal;if(!$('#dsSel').options.length)$('#dsSel').innerHTML=[...Array(13)].map((_,i)=>`<option value="${i}">${i===0?'밤 12시 (자정)':(i<12?'오전 ':'낮 ')+i+'시'}</option>`).join('');$('#dsSel').value=String(DAYSTART/60);
   const th=S.theme||THEMES[0];
   $('#sws').innerHTML=THEMES.map(c=>`<button data-th="${c}" class="${c===th?'on':''}" style="background:${c}" aria-label="테마 색 ${c}"></button>`).join('')+`<button class="rgbb" data-rgb="theme" data-l="테마 색" aria-label="테마 색 RGB로 직접 고르기">+</button>`;
   const row=(id,list,key,label)=>{const v=S[key]||list[0];$('#'+id).innerHTML=list.map(c=>`<button data-k="${key}" data-c="${c}" class="${c===v?'on':''}" style="background:${c}" aria-label="${label} ${c}"></button>`).join('')+`<button class="rgbb" data-rgb="${key}" data-l="${label}" aria-label="${label} RGB로 직접 고르기">+</button>`};
@@ -859,6 +866,7 @@ document.addEventListener('click',async e=>{
   if(p){const v=await pickImage(p.dataset.pic==='bg'?1400:1800,.72);if(v){setImg(p.dataset.pic,v);toast('배경 사진을 바꿨어요')}}
   if(d){if(!IMG[d.dataset.picdel]){toast('넣은 사진이 없어요');return}const n=d.dataset.picdel,old=IMG[n];setImg(n,null);toast('사진을 지웠어요',()=>setImg(n,old))}
 });
+$('#dsSel').onchange=()=>{S.dayStart=+$('#dsSel').value;saveS();setDayStart();cur=today();toast(`하루가 ${$('#dsSel').selectedOptions[0].textContent}에 바뀌어요`);render()};
 $('#goal').onchange=()=>{const v=+$('#goal').value;if(v>0&&v<=24){S.goal=v;saveS()}};
 $('#ddF').onsubmit=e=>{e.preventDefault();const n=$('#ddN').value.trim(),d=$('#ddD').value;if(!n||!d){toast('이름과 날짜를 넣어 주세요');return}S.ddays.push({id:uid(),name:n,date:d});saveS();$('#ddN').value=$('#ddD').value='';document.activeElement.blur?.();renderSet()};
 $('#ddList').onclick=e=>{const b=e.target.closest('[data-a=del]');if(!b)return;const id=b.closest('.srow').dataset.id,before=clone(S.ddays);S.ddays=S.ddays.filter(x=>x.id!==id);saveS();renderSet();toast('D-day를 지웠어요',()=>{S.ddays=before;saveS();render()})};
