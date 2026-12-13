@@ -155,6 +155,10 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .rz::after{content:"";width:28px;height:4px;border-radius:4px;background:var(--c);opacity:.7}
 .tiny .blk{padding:0 6px;font-size:12px;line-height:1;display:flex;align-items:center;overflow:visible}.tiny .blk b{font-size:12px;line-height:15px;display:block;flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--ink);background:var(--card);border-radius:6px;padding:0 5px;box-shadow:0 0 0 1px var(--c)}.tiny .blk .tm{display:none}.tiny .rz{height:6px}.tiny .rz::after{display:none}.tiny .blk.done::after{top:0;font-size:11px}
 .zb{min-height:36px;padding:0 12px;border-radius:12px;background:var(--soft);font-size:14px}.tiny .row span{font-size:11px}
+.blk.fix{cursor:pointer;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--c) 30%,var(--card)) 0 8px,color-mix(in srgb,var(--c) 20%,var(--card)) 8px 16px);border-left:5px solid var(--c)}
+.dayck{display:flex;gap:4px;flex-wrap:wrap}
+.dayck button{width:42px;height:42px;border-radius:50%;background:var(--soft);font-size:15px}
+.dayck button.on{background:var(--blue);color:var(--on)}
 .blk.miss{border:2px dashed var(--red);border-left:5px solid var(--red);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--red) 12%,var(--card)) 0 6px,var(--card) 6px 12px)}
 .blk.miss b::before{content:"못 함 · ";color:var(--red)}
 .mbx{border:2px dashed var(--red);border-radius:16px;padding:8px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -318,6 +322,10 @@ ol.how{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--mute)}
       <div class="srow"><select id="dsSel" aria-label="하루 시작 시간"></select></div>
       <p class="mute" style="margin:4px 0 0">이 시각에 다음 날로 넘어가고, 타임테이블도 이 시각부터 24시간을 보여 줘요. 예: 4시로 하면 새벽 1시 공부도 전날로 기록돼요.</p>
     </div>
+    <div class="card"><div class="hd"><h2>고정 일정 (학교·학원)</h2><button class="btn sm p" id="rtAdd">＋ 추가</button></div>
+      <p class="mute" style="margin:0 0 6px">매주 같은 요일·시간에 반복돼요. 타임테이블에 줄무늬 블록으로 들어가요.</p>
+      <div id="rtList"></div>
+    </div>
     <div class="card"><div class="hd"><h2>D-day</h2></div>
       <div id="ddList"></div>
       <form class="add" id="ddF" style="margin-top:8px"><input id="ddN" placeholder="예: 기말고사" autocomplete="off" aria-label="D-day 이름"><input type="date" id="ddD" aria-label="날짜" style="flex:0 1 170px"><button class="btn p">추가</button></form>
@@ -333,7 +341,7 @@ ol.how{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--mute)}
     <div class="card"><div class="hd"><h2>홈 화면에 앱처럼 추가</h2></div>
       <ol class="how"><li>Chrome: 오른쪽 위 ⋮ → 앱 설치 (또는 홈 화면에 추가)</li><li>삼성 인터넷: 메뉴 ≡ → 현재 페이지 추가 → 홈 화면</li><li>홈 화면 아이콘으로 열면 주소창 없이 앱처럼 떠요.</li></ol>
     </div>
-    <p class="mute" style="text-align:center;margin:0">앱 버전 12.14-v3</p>
+    <p class="mute" style="text-align:center;margin:0">앱 버전 12.14-v4</p>
     <div class="card"><div class="hd"><h2>백업</h2></div>
       <div class="add"><button class="btn" id="bCopy">백업 복사</button><button class="btn" id="bShow">백업 붙여넣기로 복원</button></div>
       <div id="bBox" hidden style="margin-top:10px"><textarea id="bTxt" rows="5" placeholder="복사해 둔 백업 내용을 붙여넣으세요"></textarea><button class="btn p" id="bLoad" style="margin-top:8px">복원하기</button></div>
@@ -401,7 +409,7 @@ const mhm=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);
 const rng=(st,len)=>mhm(st)+'–'+mhm(st+len);
 const lenTxt=m=>m<60?m+'분':(m/60)+'시간';
 
-let S={subjects:[{id:'s1',name:'국어',color:COLORS[0]},{id:'s2',name:'수학',color:COLORS[5]},{id:'s3',name:'영어',color:COLORS[3]}],ddays:[],goal:6,running:null,mg:{}};
+let S={subjects:[{id:'s1',name:'국어',color:COLORS[0]},{id:'s2',name:'수학',color:COLORS[5]},{id:'s3',name:'영어',color:COLORS[3]}],ddays:[],goal:6,running:null,mg:{},routines:[]};
 let days={};
 let cur=today(),view='today',plan='month',pm=today().slice(0,7),statAnchor=today(),db=null,P=null,hadLocal=false,focusOn=false,wake=null,drag=null,needR=false;
 
@@ -409,7 +417,7 @@ const LK='studyplanner.v1';
 try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j){if(j.S)S=fixS(j.S);if(j.days)for(const k in j.days)days[k]=fixDay(j.days[k],k);hadLocal=true}}catch(e){}
 setDayStart();cur=today();pm=cur.slice(0,7);statAnchor=cur;
 function saveLocal(){try{localStorage.setItem(LK,JSON.stringify({S,days}))}catch(e){}}
-function fixS(o){o=clone(o||{});o.subjects=Array.isArray(o.subjects)?o.subjects:[];o.ddays=Array.isArray(o.ddays)?o.ddays:[];o.goal=+o.goal||6;o.running=o.running&&o.running.start?o.running:null;o.mg=o.mg&&typeof o.mg==='object'?o.mg:{};return o}
+function fixS(o){o=clone(o||{});o.subjects=Array.isArray(o.subjects)?o.subjects:[];o.ddays=Array.isArray(o.ddays)?o.ddays:[];o.goal=+o.goal||6;o.running=o.running&&o.running.start?o.running:null;o.mg=o.mg&&typeof o.mg==='object'?o.mg:{};o.routines=Array.isArray(o.routines)?o.routines:[];return o}
 function fixDay(v,k){v=clone(v||{});v.d=k;v.tasks=Array.isArray(v.tasks)?v.tasks:[];for(const t of v.tasks){t.len=+t.len||60;if(typeof t.st!=='number')t.st=null}v.sess=Array.isArray(v.sess)?v.sess:[];v.memo=v.memo||'';return v}
 
 const day=k=>days[k]||{d:k,tasks:[],sess:[],memo:''};
@@ -620,6 +628,57 @@ function addBlock(k){
 function missed(){const td=today(),out=[];for(let i=14;i>=1;i--){const k=addD(td,-i);for(const t of day(k).tasks)if(!t.done&&!t.moved)out.push([k,t])}return out}
 function bring(L){const td=today(),n=clone(day(td));let c=0;const by={};for(const[k,{id}]of L){if(k===td)continue;const d=by[k]||(by[k]=clone(day(k))),t=d.tasks.find(x=>x.id===id);if(!t||t.done||t.moved)continue;t.moved=true;n.tasks.push({id:uid(),t:t.t,sid:t.sid,done:false,st:null,len:t.len||60,from:k});c++}
   for(const k in by)setDay(k,by[k]);setDay(td,n);toast(c+'개를 오늘 대기 칸으로 가져왔어요');render()}
+/* 고정 일정 (매주 반복) */
+const dayTxt=d=>{const s=d.slice().sort((a,b)=>(a+6)%7-(b+6)%7).join('');return s==='12345'?'월~금':s==='123456'?'월~토':s==='1234560'?'매일':s==='60'?'주말':d.slice().sort((a,b)=>(a+6)%7-(b+6)%7).map(i=>WD[i]).join('·')};
+const routinesOn=k=>{const w=parse(k).getDay();return S.routines.filter(r=>r.days.includes(w)&&r.from<=k&&(!r.until||k<=r.until)&&!(r.skip||[]).includes(k))};
+function endOpts(st,v){let h='';for(let m=st+30;m<=Math.min(END,st+1440);m+=30)h+=`<option value="${m}"${m===v?' selected':''}>${m>=1440?'(새벽) ':''}${mhm(m)}</option>`;return h}
+function routineForm(r,applyFrom){
+  const isNew=!r;r=r?clone(r):{name:'',color:COLORS[5],days:[1,2,3,4,5],st:510,len:480,from:today(),until:''};
+  let days=r.days.slice(),color=r.color;
+  modal(`<h2>${isNew?'고정 일정 추가':'고정 일정 바꾸기'}</h2>
+  <input id="rN" placeholder="이름 (예: 학교, 수학 학원)" value="${esc(r.name)}" aria-label="이름">
+  <div class="add">${['학교','학원','독서실','과외'].map(x=>`<button class="btn sm" data-q="${x}">${x}</button>`).join('')}</div>
+  <div class="dayck" id="rD">${[1,2,3,4,5,6,0].map(i=>`<button data-d="${i}" aria-label="${WD[i]}요일">${WD[i]}</button>`).join('')}</div>
+  <div class="add"><label>시작<select id="rS">${stOpts(r.st)}</select></label><label>끝<select id="rE"></select></label></div>
+  <div class="sws" id="rC">${COLORS.map(c=>`<button data-c="${c}" style="background:${c}" aria-label="색 ${c}"></button>`).join('')}</div>
+  <div class="add"><label>${isNew?'시작 날짜':'이 날짜부터 바꾼 내용 적용'}<input type="date" id="rF" value="${esc(applyFrom||(isNew?r.from:today()))}"></label><label>끝 날짜 (비우면 계속)<input type="date" id="rU" value="${esc(r.until||'')}"></label></div>
+  ${isNew?'':`<p class="mute" style="margin:0">적용 날짜 전까지는 원래 시간·요일이 그대로 남아요.</p>`}
+  <div class="act"><button class="btn" data-m="no">취소</button><button class="btn p" data-m="ok">저장</button></div>`,a=>{
+    if(a!=='ok')return;
+    const name=$('#rN').value.trim(),st=+$('#rS').value,en=+$('#rE').value,from=$('#rF').value,until=$('#rU').value;
+    if(!name){toast('이름을 넣어 주세요');return false}
+    if(!days.length){toast('요일을 하나 이상 골라 주세요');return false}
+    if(!from){toast('날짜를 골라 주세요');return false}
+    if(until&&until<from){toast('끝 날짜가 시작 날짜보다 빨라요');return false}
+    const nr={id:uid(),name,color,days:days.slice().sort((a,b)=>(a+6)%7-(b+6)%7),st,len:en-st,from,until:until||'',skip:[]};
+    if(isNew)S.routines.push(nr);
+    else{const old=S.routines.find(x=>x.id===r.id);if(!old)return;
+      if(from<=old.from){Object.assign(old,{...nr,id:old.id,skip:(old.skip||[]).filter(d=>d>=from)})}
+      else{old.until=addD(from,-1);nr.skip=(old.skip||[]).filter(d=>d>=from);S.routines.push(nr)}}
+    saveS();toast(isNew?'고정 일정을 추가했어요':'고정 일정을 바꿨어요');render();
+  });
+  const drawD=()=>{for(const b of $('#rD').children)b.classList.toggle('on',days.includes(+b.dataset.d))};
+  const drawC=()=>{for(const b of $('#rC').children)b.classList.toggle('on',b.dataset.c===color)};
+  const drawE=v=>{const st=+$('#rS').value;$('#rE').innerHTML=endOpts(st,v&&v>st?v:Math.min(END,st+60))};
+  drawD();drawC();drawE(r.st+r.len);
+  $('#rD').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];drawD()};
+  $('#rC').onclick=e=>{const b=e.target.closest('[data-c]');if(b){color=b.dataset.c;drawC()}};
+  $('#rS').onchange=()=>drawE(+$('#rE').value);
+  $('#mbox').addEventListener('click',e=>{const q=e.target.closest('[data-q]');if(q)$('#rN').value=q.dataset.q});
+}
+function routineDay(k,id){
+  const r=S.routines.find(x=>x.id===id);if(!r)return;const p=parse(k);
+  modal(`<h2>${esc(r.name)}</h2><p class="mute" style="margin:0">${dayTxt(r.days)} ${rng(r.st,r.len)} · 매주 반복</p>
+  <button class="btn" data-m="skip">${p.getMonth()+1}월 ${p.getDate()}일만 빼기</button>
+  <button class="btn" data-m="chg">${p.getMonth()+1}월 ${p.getDate()}일부터 시간·요일 바꾸기</button>
+  <button class="btn" data-m="stop" style="color:var(--red)">${p.getMonth()+1}월 ${p.getDate()}일부터 그만하기</button>
+  <div class="act"><button class="btn p" data-m="no">닫기</button></div>`,a=>{
+    if(a==='skip'){const before=clone(S.routines);r.skip=[...(r.skip||[]),k];saveS();toast('이 날만 뺐어요',()=>{S.routines=before;saveS();render()});render()}
+    if(a==='chg'){setTimeout(()=>routineForm(r,k),0)}
+    if(a==='stop'){const before=clone(S.routines);if(k<=r.from)S.routines=S.routines.filter(x=>x!==r);else r.until=addD(k,-1);saveS();toast('이 날부터 그만했어요',()=>{S.routines=before;saveS();render()});render()}
+  });
+}
+document.addEventListener('click',e=>{const f=e.target.closest('[data-fid]');if(f){const box=f.closest('.ttbox');routineDay(box?box.dataset.k:cur,f.dataset.fid)}});
 /* timetable component */
 function layout(B){
   B=B.slice().sort((a,b)=>a.st-b.st||b.len-a.len);const out=[];let cl=[],ends=[],cend=0;
@@ -640,8 +699,12 @@ function renderTT(box){
   const G=['',''];
   for(let c=0;c<2;c++)for(let i=0;i<24;i++){const mm=START+c*720+i*30,hr=Math.floor(mm/60)%24,late=mm>=1440;G[c]+=`<div class="row${i%2?' hf':' h'}${late?' late':''}" style="top:${i*RH}px">${i%2?'':`<span>${hr}</span>`}</div>`}
   for(const x of sessOf(k)){const a=Math.max(START,(x.s-base)/6e4),b=Math.min(END,(x.e-base)/6e4);if(b-a<3)continue;for(const sg of segs(a,b))G[sg.col]+=`<i class="rec" style="top:${sg.y}px;height:${Math.max(3,sg.hgt)}px;background:${esc(sub(x.sid).color)}"></i>`}
-  const pieces=[];for(const b of T.filter(t=>t.st!=null))for(const sg of segs(b.st,b.st+b.len))pieces.push({...b,sg,st:sg.s,len:sg.e-sg.s,first:sg.s===b.st,last:sg.e===b.st+b.len});
-  for(const col of[0,1])for(const p of layout(pieces.filter(p=>p.sg.col===col))){const s=sub(p.sid),full=T.find(t=>t.id===p.id);
+  const pieces=[];
+  for(const r of routinesOn(k))for(const sg of segs(r.st,r.st+r.len))pieces.push({id:r.id,fix:1,t:r.name,color:r.color,st:sg.s,len:sg.e-sg.s,sg,first:sg.s===r.st,rs:r.st,rl:r.len});
+  for(const b of T.filter(t=>t.st!=null))for(const sg of segs(b.st,b.st+b.len))pieces.push({...b,sg,st:sg.s,len:sg.e-sg.s,first:sg.s===b.st,last:sg.e===b.st+b.len});
+  for(const col of[0,1])for(const p of layout(pieces.filter(p=>p.sg.col===col))){
+    if(p.fix){G[col]+=`<div class="blk fix" data-fid="${esc(p.id)}" style="--c:${esc(p.color)};top:${p.sg.y+1}px;height:${p.sg.hgt-2}px;left:calc(24px + (100% - 38px) * ${p.lane} / ${p.n});width:calc((100% - 38px) / ${p.n} - 3px)"><b>${p.first?'':'… '}${esc(p.t)}</b>${p.sg.hgt>=RH*2.5&&p.first?`<span class="tm">${rng(p.rs,p.rl)}</span>`:''}</div>`;continue}
+    const s=sub(p.sid),full=T.find(t=>t.id===p.id);
     G[col]+=`<div class="blk${p.done?' done':''}${isMiss(full)?' miss':''}" data-id="${esc(p.id)}" style="--c:${esc(s.color)};top:${p.sg.y+1}px;height:${p.sg.hgt-2}px;left:calc(24px + (100% - 38px) * ${p.lane} / ${p.n});width:calc((100% - 38px) / ${p.n} - 3px)"><b>${p.first?'':'… '}${esc(p.t)}</b>${p.sg.hgt>=RH*2.5&&p.first?`<span class="tm">${rng(full.st,full.len)}</span>`:''}${p.last?'<div class="rz" aria-label="길이 조절"></div>':''}</div>`}
   if(k===today()&&nowM>=START&&nowM<=END)G[colOf(nowM)]+=`<div class="now" style="top:${yOf(nowM)}px"></div>`;
   box.innerHTML=`<div class="tth"><h2>타임테이블</h2>${box.id==='ttPlan'?'<button class="btn sm p" data-a="addb">＋ 블록 추가하기</button>':`<span class="mute">계획 ${T.filter(t=>t.done&&!t.moved).length}/${T.filter(t=>!t.moved).length} 완료</span>`}</div>
@@ -829,6 +892,8 @@ function renderSet(){
   row('cards',CARDS,'card','칸 색');row('tabsw',TABC,'tab','아래 메뉴 색');
   const bg=S.bg||BGS[0];
   $('#bgs').innerHTML=BGS.map(c=>`<button data-bg="${c}" class="${c===bg?'on':''}" style="background:${c}" aria-label="배경 색 ${c}"></button>`).join('')+`<button class="rgbb" data-rgb="bg" data-l="배경 색" aria-label="배경 색 RGB로 직접 고르기">+</button>`;
+  const md=k=>{const d=parse(k);return `${d.getMonth()+1}/${d.getDate()}`};
+  $('#rtList').innerHTML=S.routines.length?S.routines.slice().sort((a,b)=>(a.until&&a.until<today())-(b.until&&b.until<today())||a.st-b.st).map(r=>{const ended=r.until&&r.until<today();return `<div class="srow" data-id="${esc(r.id)}" style="${ended?'opacity:.5':''}"><i style="width:14px;height:14px;border-radius:50%;flex:none;background:${esc(r.color)}"></i><span style="flex:1;min-width:0"><b>${esc(r.name)}</b> <span class="mute">${dayTxt(r.days)} ${rng(r.st,r.len)}<br>${md(r.from)}부터${r.until?' '+md(r.until)+'까지':''}${r.skip?.length?` · 빠진 날 ${r.skip.length}일`:''}${ended?' (끝남)':''}</span></span><button class="btn sm" data-a="ed">수정</button><button class="del" data-a="del" aria-label="고정 일정 삭제">✕</button></div>`}).join(''):'<p class="mute" style="margin:0">예: 학교 월~금 8:30–16:30, 수학 학원 월·수·금 18:00–20:00</p>';
   $('#ddList').innerHTML=S.ddays.length?S.ddays.slice().sort((a,b)=>a.date<b.date?-1:1).map(x=>`<div class="srow" data-id="${esc(x.id)}"><span style="flex:1"><b>${esc(x.name)}</b> <span class="mute">${esc(x.date)}</span></span><button class="del" data-a="del" aria-label="D-day 삭제">✕</button></div>`).join(''):'<p class="mute" style="margin:0">시험이나 목표 날짜를 추가하면 오늘 화면에 D-day가 떠요.</p>';
 }
 $('#subList').onclick=e=>{
@@ -870,6 +935,13 @@ document.addEventListener('click',async e=>{
 $('#dsSel').onchange=()=>{S.dayStart=+$('#dsSel').value;saveS();setDayStart();cur=today();toast(`하루가 ${$('#dsSel').selectedOptions[0].textContent}에 바뀌어요`);render()};
 $('#goal').onchange=()=>{const v=+$('#goal').value;if(v>0&&v<=24){S.goal=v;saveS()}};
 $('#ddF').onsubmit=e=>{e.preventDefault();const n=$('#ddN').value.trim(),d=$('#ddD').value;if(!n||!d){toast('이름과 날짜를 넣어 주세요');return}S.ddays.push({id:uid(),name:n,date:d});saveS();$('#ddN').value=$('#ddD').value='';document.activeElement.blur?.();renderSet()};
+$('#rtAdd').onclick=()=>routineForm(null);
+$('#rtList').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const r=S.routines.find(x=>x.id===b.closest('.srow').dataset.id);if(!r)return;
+  if(b.dataset.a==='ed')routineForm(r);
+  else modal(`<h2>‘${esc(r.name)}’ 지우기</h2><p class="mute" style="margin:0">오늘부터 그만하면 지난 시간표에는 남아요.</p><div class="act"><button class="btn" data-m="no">취소</button><button class="btn" data-m="stop">오늘부터 그만하기</button><button class="btn p" data-m="all" style="background:var(--red)">완전히 지우기</button></div>`,a=>{
+    if(a==='no')return;const before=clone(S.routines);
+    if(a==='all'||today()<=r.from)S.routines=S.routines.filter(x=>x!==r);else r.until=addD(today(),-1);
+    saveS();toast(a==='all'?'고정 일정을 지웠어요':'오늘부터 그만했어요',()=>{S.routines=before;saveS();render()});render()})};
 $('#ddList').onclick=e=>{const b=e.target.closest('[data-a=del]');if(!b)return;const id=b.closest('.srow').dataset.id,before=clone(S.ddays);S.ddays=S.ddays.filter(x=>x.id!==id);saveS();renderSet();toast('D-day를 지웠어요',()=>{S.ddays=before;saveS();render()})};
 $('#v-set').addEventListener('focusout',()=>setTimeout(()=>{if(!$('#v-set').contains(document.activeElement))renderSet()},0));
 $('#bCopy').onclick=async()=>{const txt=JSON.stringify({app:'studyplanner',v:2,S,days,img:IMG});try{await navigator.clipboard.writeText(txt);toast('백업을 복사했어요. 메모 앱 등에 붙여넣어 두세요')}catch(e){$('#bBox').hidden=false;$('#bTxt').value=txt;$('#bTxt').select();toast('위 내용을 길게 눌러 복사하세요')}};
